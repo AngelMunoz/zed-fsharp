@@ -1,0 +1,37 @@
+[
+  {
+    "label": "Run Current Script",
+    "command": "dotnet fsi",
+    "args": ["$ZED_FILE"],
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "hide": "on_success",
+    "shell": "system",
+    "tags": ["fsharp-script"]
+  },
+  {
+    "label": "Build Project",
+    "command": "dotnet build",
+    "args": [],
+    "cwd": "$ZED_DIRNAME",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "hide": "on_success",
+    "shell": "system",
+    "tags": ["fsharp-build"]
+  },
+  {
+    "label": "Test Project",
+    "command": "dotnet test",
+    "args": [],
+    "cwd": "$ZED_DIRNAME",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "hide": "on_success",
+    "shell": "system",
+    "tags": ["fsharp-test"]
+  }
+]
