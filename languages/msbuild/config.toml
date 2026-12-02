@@ -1,0 +1,6 @@
+name = "MSBuild"
+grammar = "xml"
+path_suffixes = ["props", "targets", "slnx"]
+block_comment = ["<!-- ", " -->"]
+autoclose_before = "<"
+brackets = [{ start = "<", end = ">", close = true, newline = true }]
