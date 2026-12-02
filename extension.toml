@@ -26,7 +26,7 @@ commit = "b044f2106c7a549e53ea410ebfba036d6447a118"
 
 [grammars.fsharp_signature]
 repository = "https://github.com/MangelMaxime/tree-sitter-fsharp"
-commit = "913bc9e78c6cb66642f49c794579aecd9a36868c"
+commit = "b044f2106c7a549e53ea410ebfba036d6447a118"
 path = "signature"
 
 [grammars.xml]
