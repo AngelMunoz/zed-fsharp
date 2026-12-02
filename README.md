@@ -73,6 +73,103 @@ Below is non exhaustive list of available initialization options, with their def
 }
 ```
 
+### `settings.FSharp` (canonical FSAC configuration)
+
+This is the canonical location for FSAC configuration. The extension forwards these settings to `fsautocomplete` as workspace configuration (`{ "FSharp": { ... } }`), so FSAC merges them over its running config when they change. Your keys are forwarded verbatim and are never renamed — top-level fields are `PascalCase`, nested `InlayHints` fields are camelCase, exactly as FSAC expects.
+
+`initialization_options` (above) are still supported and are applied by FSAC at startup; `settings.FSharp` values then merge over them. The extension's 10 default fields (e.g. `AutomaticWorkspaceInit: true`, the unused-open / unused-declaration analyzers, and the stub generators) apply underneath both, and your values win per key.
+
+Bare FSAC fields placed directly under `settings` (without the `FSharp` wrapper) are also tolerated for backward compatibility, but `settings.FSharp` is the documented shape. The bootstrap keys `fsac_custom_path` and `fsac_custom_args` live directly under `settings` (see below) and are stripped before anything is forwarded to FSAC.
+
+```jsonc
+{
+  "lsp": {
+    "fsautocomplete": {
+      "settings": {
+        "FSharp": {
+          // B1: Ionide analyzers
+          "EnableAnalyzers": false,
+          "AnalyzersPath": [],
+          "IncludeAnalyzers": [],
+          "ExcludeAnalyzers": [],
+          // B2: Fantomas-based linter (FSAC default is false)
+          "Linter": false,
+          "LinterConfig": null,
+          // B3: code lenses, inlay hints, pipeline hints
+          "CodeLenses": {
+            "Signature": { "Enabled": true },
+            "References": { "Enabled": true }
+          },
+          "InlayHints": {
+            "typeAnnotations": true,
+            "parameterNames": true,
+            "disableLongTooltip": true
+          },
+          "PipelineHints": { "Enabled": true, "Prefix": " // " },
+          // B4: completion and name simplification
+          "KeywordsAutocomplete": false,
+          "ExternalAutocomplete": false,
+          "FullNameExternalAutocomplete": false,
+          "SimplifyNameAnalyzer": false,
+          "ResolveNamespaces": false,
+          // B5: stub generation bodies / identifiers
+          "UnionCaseStubGenerationBody": "failwith \"Not Implemented\"",
+          "RecordStubGenerationBody": "failwith \"Not Implemented\"",
+          "InterfaceStubGenerationObjectIdentifier": "this",
+          "InterfaceStubGenerationMethodBody": "failwith \"Not Implemented\"",
+          "AbstractClassStubGenerationObjectIdentifier": "this",
+          "AbstractClassStubGenerationMethodBody": "failwith \"Not Implemented\"",
+          // B6: FSI and SDK (FSIExtraParameters is the deprecated combo option)
+          "FSIExtraParameters": [],
+          "FSIExtraInteractiveParameters": [],
+          "FSIExtraSharedParameters": [],
+          "FSICompilerToolLocations": [],
+          "DotNetRoot": null,
+          "UseSdkScripts": true,
+          // B7: workspace loading
+          "WorkspaceModePeekDeepLevel": 2,
+          "ExcludeProjectDirectories": [],
+          "DisableInMemoryProjectReferences": false,
+          "GenerateBinlog": false,
+          // B8: FSAC internals and display
+          "Fsac": {
+            "CachedTypeCheckCount": 200,
+            "ParallelReferenceResolution": true
+          },
+          "EnableReferenceCodeLens": false,
+          "IndentationSize": 4,
+          "LineLens": { "Enabled": "never", "Prefix": " // " },
+          "TooltipMode": "full",
+          "Notifications": {
+            "Trace": false,
+            "TraceNamespaces": [],
+            "BackgroundServiceProgress": false
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+Unknown or future FSAC fields placed under `settings.FSharp` are passed through untouched, so newer FSAC options work without an extension update.
+
+For example, to enable the linter without restarting the server, set:
+
+```jsonc
+{
+  "lsp": {
+    "fsautocomplete": {
+      "settings": {
+        "FSharp": {
+          "Linter": true
+        }
+      }
+    }
+  }
+}
+```
+
 ### `fsac_custom_args`
 
 Allows you to pass additional command-line arguments to `fsautocomplete`.

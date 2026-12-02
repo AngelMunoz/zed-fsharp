@@ -1,13 +1,14 @@
 use std::path::PathBuf;
 use zed_extension_api::{
     self as zed,
-    serde_json::{self, Map, Value},
+    serde_json::{Map, Value},
     settings::LspSettings,
     DebugAdapterBinary, DebugConfig, DebugRequest, DebugScenario, DebugTaskDefinition,
     LanguageServerInstallationStatus, StartDebuggingRequestArgumentsRequest, TaskTemplate,
     Worktree,
 };
 
+mod config;
 mod dotnet_locator;
 mod fsac;
 mod netcoredbg;
@@ -15,21 +16,6 @@ use fsac::{acquire_fsac, FsacAcquisition};
 
 struct FsharpExtension {
     cached_netcoredbg_path: Option<String>,
-}
-
-#[derive(serde::Serialize)]
-#[serde(rename_all = "PascalCase")]
-struct FsAutocompleteInitOptions {
-    automatic_workspace_init: bool,
-    tooltip_show_documentation_link: bool,
-    unused_opens_analyzer: bool,
-    unused_declarations_analyzer: bool,
-    add_private_access_modifier: bool,
-    external_autocomplete: bool,
-    interface_stub_generation: bool,
-    abstract_class_stub_generation: bool,
-    union_case_stub_generation: bool,
-    record_stub_generation: bool,
 }
 
 fn get_custom_args(settings_object: Option<&Map<String, Value>>) -> Vec<String> {
@@ -139,31 +125,27 @@ impl zed::Extension for FsharpExtension {
         language_server_id: &zed::LanguageServerId,
         worktree: &zed::Worktree,
     ) -> zed::Result<Option<zed::serde_json::Value>> {
-        let initialization_options = FsAutocompleteInitOptions {
-            automatic_workspace_init: true,
-            // Zed does not support info panel so documentation links are not shown
-            tooltip_show_documentation_link: false,
-            unused_opens_analyzer: true,
-            unused_declarations_analyzer: true,
-            add_private_access_modifier: true,
-            external_autocomplete: false,
-            interface_stub_generation: true,
-            abstract_class_stub_generation: true,
-            union_case_stub_generation: true,
-            record_stub_generation: true,
-        };
-
-        // Defaults deep-merged with the user's lsp.fsautocomplete.initialization_options —
-        // user keys win per key, so setting one option doesn't wipe the defaults.
-        let mut options = serde_json::json!(initialization_options);
-        if let Some(user_options) = LspSettings::for_worktree(language_server_id.as_ref(), worktree)
+        // Flat shape: defaults deep-merged with the user's
+        // lsp.fsautocomplete.initialization_options — user keys win per
+        // key, so setting one option doesn't wipe the defaults.
+        let user_options = LspSettings::for_worktree(language_server_id.as_ref(), worktree)
             .ok()
-            .and_then(|settings| settings.initialization_options)
-        {
-            merge(&mut options, user_options);
-        }
+            .and_then(|settings| settings.initialization_options);
 
-        Ok(Some(options))
+        Ok(Some(config::build_initialization_options(user_options)))
+    }
+
+    fn language_server_workspace_configuration(
+        &mut self,
+        language_server_id: &zed::LanguageServerId,
+        worktree: &zed::Worktree,
+    ) -> zed::Result<Option<zed::serde_json::Value>> {
+        // Same builder as init options, wrapped in `FSharp` as FSAC's
+        // WorkspaceDidChangeConfiguration expects. Bootstrap keys
+        // (fsac_custom_path/fsac_custom_args) are stripped by the builder.
+        let settings = LspSettings::for_worktree(language_server_id.as_ref(), worktree)?.settings;
+
+        Ok(Some(config::build_workspace_configuration(settings)))
     }
 
     fn get_dap_binary(
@@ -216,19 +198,6 @@ impl zed::Extension for FsharpExtension {
             return Err(format!("Unknown debug locator: {locator_name}"));
         }
         dotnet_locator::run_locator(build_task)
-    }
-}
-
-/// Recursively overlay `overlay` onto `base`; objects merge per key,
-/// everything else is replaced by the overlay value.
-fn merge(base: &mut Value, overlay: Value) {
-    match (base, overlay) {
-        (Value::Object(base_map), Value::Object(overlay_map)) => {
-            for (key, value) in overlay_map {
-                merge(base_map.entry(key).or_insert(Value::Null), value);
-            }
-        }
-        (base_slot, overlay) => *base_slot = overlay,
     }
 }
 
