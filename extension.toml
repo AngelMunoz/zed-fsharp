@@ -24,6 +24,11 @@ language = "FSharp"
 repository = "https://github.com/MangelMaxime/tree-sitter-fsharp"
 commit = "dd0f511f2a5e33daa27c4a0f72e288c78f587f14"
 
+[grammars.xml]
+repository = "https://github.com/tree-sitter-grammars/tree-sitter-xml"
+commit = "863dbc381f44f6c136a399e684383b977bb2beaa"
+path = "xml"
+
 # `*` matches a single argument; `**` allows any trailing arguments.
 # The locator needs multi-argument invocations like `dotnet msbuild <project> -getProperty:TargetPath`.
 [[capabilities]]
