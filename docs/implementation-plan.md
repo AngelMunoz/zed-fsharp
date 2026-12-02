@@ -120,7 +120,7 @@ Host facts:
   `command`, `args`, `env`, `cwd`, `use_new_terminal`, `allow_concurrent_runs`,
   `reveal`, `hide`, `shell`, `show_summary`, `show_command`, `save`, `tags`.
   Variables include `$ZED_FILE`, `$ZED_WORKTREE_ROOT`, `$ZED_RELATIVE_FILE`,
-  `$ZED_STEM`, `$ZED_SYMBOL`, `$ZED_CUSTOM_<capture>`. Existing example:
+  `$ZED_DIRNAME`, `$ZED_STEM`, `$ZED_SYMBOL`, `$ZED_CUSTOM_<capture>`. Existing example:
   [languages/fsproj/tasks.json](../languages/fsproj/tasks.json).
 - Runnables: `languages/<lang>/runnables.scm`; `@run` marks the run-button node,
   other non-underscore captures become `ZED_CUSTOM_*` env vars, `(#set! tag <name>)`
@@ -400,6 +400,13 @@ task actually executes; slash command actually appears.
   a live server before finalizing the label format.
 - Phase 6: are test/EntryPoint runnables viable without project discovery?
 - Phase 7: is A4 alive on Zed 1.31.0 at all?
+
+## 7.1 Wave status
+
+- Wave 1 (Phases 0-3): automated gates PASS (parent re-ran `cargo test`
+  9/9 and TOML parse). Manual editor smokes still owed: Phase 1
+  `settings.FSharp` live behavior, Phase 2 MSBuild detection, Phase 3
+  task spawn/execution. Committed per phase pending those smokes.
 
 ## 8. Definition of done (whole plan)
 
