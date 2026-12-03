@@ -12,7 +12,7 @@ fsac_custom_args = { type = "array", items = "string", default = [], description
 
 [language_servers.fsautocomplete]
 name = "fsautocomplete"
-languages = ["FSharp", "F# Signature"]
+languages = ["FSharp", "F# Signature", "F# Script"]
 
 # Schema defaults to debug_adapter_schemas/netcoredbg.json
 [debug_adapters.netcoredbg]

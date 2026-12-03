@@ -2,6 +2,14 @@ This is a basic extension for Zed to enable F# features.
 
 It also adds the `F# Project File` language for `.fsproj` files, with syntax highlighting and `Restore Current Project` / `Build Current Project` tasks.
 
+## Tasks and runnables
+
+F# files are split by kind: `.fs` files use the `FSharp` language, while `.fsx` / `.fsscript` scripts use the separate `F# Script` language (same grammar and highlighting; `fsautocomplete` serves both).
+
+- **Scripts (`.fsx` / `.fsscript`)** — a run button appears on each top-level `let` binding and runs the whole script with the `Run Current Script` task (`dotnet fsi $ZED_FILE`, tag `fsharp-script`).
+- **Projects (`.fs`)** — a run button appears only on a `let` binding marked `[<EntryPoint>]` and runs the `Run Project` task (`dotnet run`, tag `fsharp-entrypoint`). `Run Project` runs with `cwd = $ZED_DIRNAME`, i.e. it runs the project in the entry file's directory — the standard `dotnet` layout where `Program.fs` sits beside its `.fsproj`. Plain library `.fs` files show no run button.
+- The `FSharp` language also ships `Build Project` (`dotnet build`) and `Test Project` (`dotnet test`) task templates, both run from `$ZED_DIRNAME`.
+
 ## Installation
 
 Inside your [plugin directory](https://zed.dev/docs/extensions/installing-extensions#installation-location), run:
