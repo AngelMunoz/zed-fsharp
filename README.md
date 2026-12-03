@@ -226,7 +226,7 @@ The extension ships a debug adapter based on [netcoredbg](https://github.com/Sam
 
 ### Debugging a `dotnet run` task (recommended)
 
-If you have a `dotnet run` task in your `.zed/tasks.json`:
+Out of the box, F5 works without any configuration: open a file with an `[<EntryPoint>]` (or use any `dotnet run` task) and start the debugger (`debugger: start`) — the shipped `Run Project` task appears as a preconfigured scenario that runs `dotnet build`, resolves the built assembly automatically via MSBuild, and launches it under the debugger. No `debug.json` and no manually locating/picking a DLL. A custom `dotnet run` task in your `.zed/tasks.json` works the same way:
 
 ```jsonc
 [
@@ -245,7 +245,7 @@ Note that the task must use `"command": "dotnet"` with the arguments in `"args"`
 
 ### Debugging with an explicit configuration
 
-Alternatively, create a `.zed/debug.json` in your project:
+As a fallback (e.g. for a custom program path), create a `.zed/debug.json` in your project:
 
 ```jsonc
 [

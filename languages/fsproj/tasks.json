@@ -1,8 +1,8 @@
 [
   {
     "label": "Restore Current Project",
-    "command": "dotnet restore",
-    "args": ["$ZED_FILE"],
+    "command": "dotnet",
+    "args": ["restore", "$ZED_FILE"],
     "use_new_terminal": false,
     "allow_concurrent_runs": false,
     "reveal": "always",
@@ -12,8 +12,8 @@
   },
   {
     "label": "Build Current Project",
-    "command": "dotnet build",
-    "args": ["$ZED_FILE"],
+    "command": "dotnet",
+    "args": ["build", "$ZED_FILE"],
     "use_new_terminal": false,
     "allow_concurrent_runs": false,
     "reveal": "always",

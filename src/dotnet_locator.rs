@@ -249,3 +249,120 @@ pub fn run_locator(build_task: TaskTemplate) -> zed::Result<DebugRequest> {
             .collect(),
     }))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(serde::Deserialize)]
+    struct ShippedTask {
+        label: String,
+        command: String,
+        #[serde(default)]
+        args: Vec<String>,
+        #[serde(default)]
+        tags: Vec<String>,
+    }
+
+    fn task(command: &str, args: &[&str]) -> TaskTemplate {
+        TaskTemplate {
+            label: "Run Project".to_string(),
+            command: command.to_string(),
+            args: args.iter().map(|arg| arg.to_string()).collect(),
+            env: Vec::new(),
+            cwd: Some("$ZED_DIRNAME".to_string()),
+        }
+    }
+
+    // (a) The split form shipped by the language tasks converts into a
+    // debug scenario whose build step goes through the dotnet locator.
+    #[test]
+    fn split_dotnet_run_task_converts_to_build_scenario() {
+        let scenario = create_scenario(
+            task("dotnet", &["run"]),
+            "Run Project",
+            crate::netcoredbg::ADAPTER_NAME,
+        )
+        .expect("split `dotnet` + `run` task should convert to a debug scenario");
+
+        assert_eq!(scenario.label, "Run Project");
+        assert_eq!(scenario.adapter, crate::netcoredbg::ADAPTER_NAME);
+        match scenario.build {
+            Some(BuildTaskDefinition::Template(payload)) => {
+                assert_eq!(payload.locator_name.as_deref(), Some(LOCATOR_NAME));
+                assert_eq!(payload.locator_name.as_deref(), Some("dotnet"));
+                assert_eq!(payload.template.command, "dotnet");
+                assert_eq!(
+                    payload.template.args.first().map(String::as_str),
+                    Some("build")
+                );
+                assert_eq!(payload.template.args, vec!["build".to_string()]);
+                assert_eq!(payload.template.cwd.as_deref(), Some("$ZED_DIRNAME"));
+            }
+            _ => panic!("expected a template build task"),
+        }
+    }
+
+    // (b) The old single-string form is not recognized: the locator only
+    // fires for `command == "dotnet"` with the verb in `args`.
+    #[test]
+    fn old_string_form_dotnet_run_does_not_convert() {
+        let scenario = create_scenario(
+            task("dotnet run", &[]),
+            "Run Project",
+            crate::netcoredbg::ADAPTER_NAME,
+        );
+        assert!(scenario.is_none());
+    }
+
+    // (c) Every shipped dotnet language task uses the split form, so the
+    // locator fires out of the box; in particular `Run Project` is a
+    // `dotnet run` task carrying the entrypoint tag.
+    #[test]
+    fn shipped_tasks_use_split_dotnet_command() {
+        let shipped: [(&str, &str); 3] = [
+            (
+                "languages/fsharp/tasks.json",
+                include_str!("../languages/fsharp/tasks.json"),
+            ),
+            (
+                "languages/fsharp-script/tasks.json",
+                include_str!("../languages/fsharp-script/tasks.json"),
+            ),
+            (
+                "languages/fsproj/tasks.json",
+                include_str!("../languages/fsproj/tasks.json"),
+            ),
+        ];
+
+        let mut run_project = None;
+        for (path, contents) in shipped {
+            let tasks: Vec<ShippedTask> =
+                serde_json::from_str(contents).unwrap_or_else(|e| panic!("{path}: {e}"));
+            assert!(!tasks.is_empty(), "{path} should ship at least one task");
+            for task in &tasks {
+                assert_eq!(
+                    task.command, "dotnet",
+                    "{path}: task `{}` must use the split `\"command\": \"dotnet\"` form",
+                    task.label
+                );
+            }
+            if path == "languages/fsharp/tasks.json" {
+                run_project = tasks
+                    .into_iter()
+                    .find(|task| task.label == "Run Project");
+            }
+        }
+
+        let run_project = run_project.expect("fsharp tasks should ship `Run Project`");
+        assert_eq!(
+            run_project.args.first().map(String::as_str),
+            Some("run"),
+            "`Run Project` must pass `run` as its first arg"
+        );
+        assert!(
+            run_project.tags.iter().any(|tag| tag == "fsharp-entrypoint"),
+            "`Run Project` must carry the `fsharp-entrypoint` tag"
+        );
+    }
+}

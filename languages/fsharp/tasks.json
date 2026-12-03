@@ -1,8 +1,8 @@
 [
   {
     "label": "Build Project",
-    "command": "dotnet build",
-    "args": [],
+    "command": "dotnet",
+    "args": ["build"],
     "cwd": "$ZED_DIRNAME",
     "use_new_terminal": false,
     "allow_concurrent_runs": false,
@@ -13,8 +13,8 @@
   },
   {
     "label": "Test Project",
-    "command": "dotnet test",
-    "args": [],
+    "command": "dotnet",
+    "args": ["test"],
     "cwd": "$ZED_DIRNAME",
     "use_new_terminal": false,
     "allow_concurrent_runs": false,
@@ -25,8 +25,8 @@
   },
   {
     "label": "Run Project",
-    "command": "dotnet run",
-    "args": [],
+    "command": "dotnet",
+    "args": ["run"],
     "cwd": "$ZED_DIRNAME",
     "use_new_terminal": false,
     "allow_concurrent_runs": false,
