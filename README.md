@@ -243,6 +243,38 @@ then the task shows up in the debugger's new session modal (`debugger: start`) a
 
 Note that the task must use `"command": "dotnet"` with the arguments in `"args"` (as above) to be recognized, and resolving the assembly path requires .NET SDK 8 or later. If the project targets multiple frameworks, add e.g. `--framework net9.0` to the task's args.
 
+#### Which project gets launched, and RID / `RuntimeIdentifier`
+
+F5 follows the file you start from, not a solution-wide guess: pressing F5 from a file with an `[<EntryPoint>]` runs that file's project (the `Run Project` task runs with `cwd = $ZED_DIRNAME`, and the locator asks that project for its built assembly). The extension never auto-selects a different executable project for you.
+
+To debug for a specific runtime identifier (RID), either set `<RuntimeIdentifier>` in the executable project (it is honoured when MSBuild evaluates the build) or declare a task with the RID and debug that task:
+
+```jsonc
+[
+  {
+    "label": "run my app (win-arm64)",
+    "command": "dotnet",
+    "args": ["run", "-r", "win-arm64"]
+  }
+]
+```
+
+The `dotnet run -r <rid>` form is converted to `dotnet build -r <rid>`, and the locator forwards it to MSBuild as `-p:RuntimeIdentifier=<rid>` when resolving the built assembly path.
+
+#### Starting from a library file
+
+Libraries cannot be launched, so starting the debugger from a plain library `.fs` file (via a `dotnet run` task in the library's directory) fails with a clear error naming the project and its `OutputType` (e.g. `Library`) instead of trying to debug the library DLL. To debug through a library, either open the executable project's `[<EntryPoint>]` file and press F5 there, or declare it explicitly with a `dotnet run --project <exe>` task in `.zed/tasks.json` or a `.zed/debug.json` entry (below) pointing at the executable project.
+
+#### Generate `.zed/debug.json` for a whole solution
+
+To create launch entries for every executable project in a solution in one command, run the generator script from your solution root:
+
+```powershell
+pwsh scripts/generate-debug-config.ps1 -Root <solution-directory>
+```
+
+It writes `<solution-directory>\.zed\debug.json` (use `-Output <path>` to write elsewhere, and `-Force` to overwrite an existing file — without `-Force` it refuses to overwrite). Only `Exe`/`WinExe` projects get entries; libraries and test projects are skipped, and each entry's `program` is the project's built assembly path relative to the worktree root. Run `dotnet build` for the solution before launching one of the generated entries.
+
 ### Debugging with an explicit configuration
 
 As a fallback (e.g. for a custom program path), create a `.zed/debug.json` in your project:

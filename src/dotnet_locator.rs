@@ -195,6 +195,71 @@ fn parse_build_task(build_task: &TaskTemplate) -> zed::Result<ParsedBuildTask> {
     })
 }
 
+#[derive(Debug, Default, PartialEq, Eq)]
+struct MsBuildProperties {
+    output_type: Option<String>,
+    target_path: Option<String>,
+}
+
+fn non_empty(value: &str) -> Option<String> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_string())
+    }
+}
+
+/// Parses the output of `dotnet msbuild -getProperty:OutputType,TargetPath`.
+/// Multiple properties produce JSON `{"Properties":{...}}`; a legacy
+/// single-property query produces the plain-text `TargetPath` value.
+fn parse_msbuild_properties(raw: &str) -> MsBuildProperties {
+    let trimmed = raw.trim();
+    if trimmed.starts_with('{') {
+        if let Ok(value) = serde_json::from_str::<serde_json::Value>(trimmed) {
+            if let Some(properties) = value.get("Properties") {
+                let get = |name: &str| {
+                    properties
+                        .get(name)
+                        .and_then(|v| v.as_str())
+                        .and_then(non_empty)
+                };
+                return MsBuildProperties {
+                    output_type: get("OutputType"),
+                    target_path: get("TargetPath"),
+                };
+            }
+        }
+        // Malformed JSON: fall through to no properties so the caller
+        // reports the missing TargetPath with its usual message.
+        return MsBuildProperties::default();
+    }
+    MsBuildProperties {
+        output_type: None,
+        target_path: non_empty(trimmed),
+    }
+}
+
+fn is_executable_output_type(output_type: &str) -> bool {
+    output_type.eq_ignore_ascii_case("Exe") || output_type.eq_ignore_ascii_case("WinExe")
+}
+
+/// A library (or any non-executable) project cannot be launched directly.
+/// Missing/empty `OutputType` preserves the previous behaviour.
+fn ensure_launchable(project: &str, output_type: Option<&str>) -> zed::Result<()> {
+    let Some(output_type) = output_type.map(str::trim).filter(|v| !v.is_empty()) else {
+        return Ok(());
+    };
+    if is_executable_output_type(output_type) {
+        return Ok(());
+    }
+    Err(format!(
+        "Project {project} has OutputType '{output_type}', so it cannot be launched as a debug program. \
+        Open the executable project's [<EntryPoint>] file instead, or add a `dotnet run --project <exe>` \
+        task / a .zed/debug.json entry for the executable project."
+    ))
+}
+
 /// Runs after the build task succeeded: asks MSBuild where the built assembly
 /// ended up and turns that into a launch request for the debugger.
 pub fn run_locator(build_task: TaskTemplate) -> zed::Result<DebugRequest> {
@@ -202,7 +267,7 @@ pub fn run_locator(build_task: TaskTemplate) -> zed::Result<DebugRequest> {
 
     let mut msbuild_args = vec!["msbuild".to_string(), parsed.project.clone()];
     msbuild_args.extend(parsed.properties);
-    msbuild_args.push("-getProperty:TargetPath".to_string());
+    msbuild_args.push("-getProperty:OutputType,TargetPath".to_string());
 
     let output = zed::Command {
         command: "dotnet".to_string(),
@@ -220,7 +285,11 @@ pub fn run_locator(build_task: TaskTemplate) -> zed::Result<DebugRequest> {
         ));
     }
 
-    let target_path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let properties = parse_msbuild_properties(&stdout);
+    ensure_launchable(&parsed.project, properties.output_type.as_deref())?;
+
+    let target_path = properties.target_path.unwrap_or_default();
     if target_path.is_empty() {
         return Err(format!(
             "MSBuild reported no TargetPath for {}. If the project targets multiple frameworks, \
@@ -363,6 +432,94 @@ mod tests {
         assert!(
             run_project.tags.iter().any(|tag| tag == "fsharp-entrypoint"),
             "`Run Project` must carry the `fsharp-entrypoint` tag"
+        );
+    }
+
+    #[test]
+    fn parses_two_property_json_response() {
+        let raw = r#"{"Properties":{"OutputType":"Exe","TargetPath":"C:\\app\\bin\\Debug\\net8.0\\App.dll"}}"#;
+        let parsed = parse_msbuild_properties(raw);
+        assert_eq!(parsed.output_type.as_deref(), Some("Exe"));
+        assert_eq!(
+            parsed.target_path.as_deref(),
+            Some("C:\\app\\bin\\Debug\\net8.0\\App.dll")
+        );
+    }
+
+    #[test]
+    fn parses_legacy_single_property_plain_text() {
+        let parsed = parse_msbuild_properties("/app/bin/Debug/net8.0/App.dll\n");
+        assert_eq!(parsed.output_type, None);
+        assert_eq!(
+            parsed.target_path.as_deref(),
+            Some("/app/bin/Debug/net8.0/App.dll")
+        );
+    }
+
+    #[test]
+    fn exe_and_winexe_accepted_case_insensitively() {
+        for output_type in ["Exe", "exe", "EXE", "WinExe", "winexe", "WINEXE", "WinEXE"] {
+            assert!(
+                is_executable_output_type(output_type),
+                "{output_type} should be launchable"
+            );
+            ensure_launchable("App.fsproj", Some(output_type))
+                .unwrap_or_else(|e| panic!("{output_type} should be accepted: {e}"));
+        }
+    }
+
+    #[test]
+    fn library_rejected_with_actionable_error() {
+        let err = ensure_launchable("MyLib.fsproj", Some("Library"))
+            .expect_err("Library must not be returned as a launch program");
+        assert!(err.contains("MyLib.fsproj"), "error names project: {err}");
+        assert!(err.contains("Library"), "error names OutputType: {err}");
+        assert!(err.contains("cannot be launched"), "error states it cannot be launched: {err}");
+        assert!(err.contains("[<EntryPoint>]"), "error points at entrypoint file: {err}");
+        assert!(
+            err.contains("dotnet run --project <exe>"),
+            "error suggests a dotnet run task: {err}"
+        );
+        assert!(err.contains(".zed/debug.json"), "error suggests debug.json: {err}");
+    }
+
+    #[test]
+    fn missing_or_empty_output_type_preserves_current_behaviour() {
+        ensure_launchable("App.fsproj", None).expect("missing OutputType must pass");
+        ensure_launchable("App.fsproj", Some("")).expect("empty OutputType must pass");
+        ensure_launchable("App.fsproj", Some("  ")).expect("blank OutputType must pass");
+    }
+
+    #[test]
+    fn dotnet_run_with_runtime_identifier_forwards_rid_as_msbuild_property() {
+        let scenario = create_scenario(
+            task("dotnet", &["run", "-r", "win-arm64"]),
+            "Run Project",
+            crate::netcoredbg::ADAPTER_NAME,
+        )
+        .expect("`dotnet run -r win-arm64` should convert to a debug scenario");
+
+        let build_task = match scenario.build {
+            Some(BuildTaskDefinition::Template(payload)) => payload.template,
+            _ => panic!("expected a template build task"),
+        };
+        assert_eq!(
+            build_task.args,
+            vec![
+                "build".to_string(),
+                "-r".to_string(),
+                "win-arm64".to_string()
+            ],
+            "RID flag must survive run -> build conversion"
+        );
+
+        let parsed = parse_build_task(&build_task).expect("build task should parse");
+        assert!(
+            parsed
+                .properties
+                .contains(&"-p:RuntimeIdentifier=win-arm64".to_string()),
+            "RID must be forwarded to MSBuild, got {:?}",
+            parsed.properties
         );
     }
 }
