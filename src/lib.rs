@@ -11,6 +11,7 @@ use zed_extension_api::{
 mod config;
 mod dotnet_locator;
 mod fsac;
+mod labels;
 mod netcoredbg;
 use fsac::{acquire_fsac, FsacAcquisition};
 
@@ -146,6 +147,22 @@ impl zed::Extension for FsharpExtension {
         let settings = LspSettings::for_worktree(language_server_id.as_ref(), worktree)?.settings;
 
         Ok(Some(config::build_workspace_configuration(settings)))
+    }
+
+    fn label_for_completion(
+        &self,
+        _language_server_id: &zed::LanguageServerId,
+        completion: zed::lsp::Completion,
+    ) -> Option<zed::CodeLabel> {
+        labels::completion_label(&completion)
+    }
+
+    fn label_for_symbol(
+        &self,
+        _language_server_id: &zed::LanguageServerId,
+        symbol: zed::lsp::Symbol,
+    ) -> Option<zed::CodeLabel> {
+        labels::symbol_label(&symbol)
     }
 
     fn get_dap_binary(
