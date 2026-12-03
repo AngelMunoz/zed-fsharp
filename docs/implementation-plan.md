@@ -412,6 +412,15 @@ task actually executes; slash command actually appears.
   18/18); completion/symbol editor smoke still owed, including whether
   Zed re-queries labels after FSAC `completionItem/resolve`. User
   reported Wave 1 "seems to work, nothing crashed".
+- Wave 3: Phase 7 CLOSED AS REMOVED - extension slash commands have no
+  registration/invocation path on Zed 1.31.0 (dual-verified at the exact
+  installed commit); A4 deferred, MCP (A5) is the successor. Phase 6
+  reworked to the user's spec, superseding the script-only gate above:
+  `.fsx`/`.fsscript` are now a separate `F# Script` language whose
+  top-level lets run via `dotnet fsi`; `.fs` shows a run button only on
+  `[<EntryPoint>]`, running `dotnet run` in the entry file's directory.
+  Automated gate PASS (tree-sitter query proofs incl. no captures on
+  plain/module/obsolete-attribute files); editor smoke still owed.
 
 ## 8. Definition of done (whole plan)
 
