@@ -407,6 +407,11 @@ task actually executes; slash command actually appears.
   9/9 and TOML parse). Manual editor smokes still owed: Phase 1
   `settings.FSharp` live behavior, Phase 2 MSBuild detection, Phase 3
   task spawn/execution. Committed per phase pending those smokes.
+- Wave 2 (Phases 4-5): Phase 4 PASS in both directions (parent re-ran
+  `-Check`, exit 0). Phase 5 automated PASS (parent re-ran `cargo test`
+  18/18); completion/symbol editor smoke still owed, including whether
+  Zed re-queries labels after FSAC `completionItem/resolve`. User
+  reported Wave 1 "seems to work, nothing crashed".
 
 ## 8. Definition of done (whole plan)
 
