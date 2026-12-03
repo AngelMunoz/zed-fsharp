@@ -267,13 +267,15 @@ Libraries cannot be launched, so starting the debugger from a plain library `.fs
 
 #### Generate `.zed/debug.json` for a whole solution
 
-To create launch entries for every executable project in a solution in one command, run the generator script from your solution root:
+To create launch entries for every executable project in a solution in one command, run the generator script from your solution root. The cross-platform F# script only needs `dotnet` (the `--` separates `dotnet fsi` options from script arguments):
 
-```powershell
-pwsh scripts/generate-debug-config.ps1 -Root <solution-directory>
+```sh
+dotnet fsi scripts/generate-debug-config.fsx -- --root <solution-directory>
 ```
 
-It writes `<solution-directory>\.zed\debug.json` (use `-Output <path>` to write elsewhere, and `-Force` to overwrite an existing file — without `-Force` it refuses to overwrite). Only `Exe`/`WinExe` projects get entries; libraries and test projects are skipped, and each entry's `program` is the project's built assembly path relative to the worktree root. Run `dotnet build` for the solution before launching one of the generated entries.
+On Windows, `pwsh scripts/generate-debug-config.ps1 -Root <solution-directory>` is an equivalent convenience wrapper.
+
+It writes `<solution-directory>/.zed/debug.json` (use `--output <path>` to write elsewhere, and `--force` to overwrite an existing file — without `--force` it refuses to overwrite). Only `Exe`/`WinExe` projects get entries; libraries and test projects are skipped, and each entry's `program` is the project's built assembly path relative to the worktree root. Run `dotnet build` for the solution before launching one of the generated entries.
 
 ### Debugging with an explicit configuration
 

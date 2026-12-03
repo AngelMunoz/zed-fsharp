@@ -263,7 +263,13 @@ failure for those two tasks only, not for the script task.
 ### Phase 4 - C5 grammar sync script (M, automation)
 
 Deliverables: `scripts/sync-tree-sitter-fsharp.ps1` with parameters
-`-Tag` (default: latest `v*` tag from `git ls-remote`) and `-Check`.
+`-Tag` (default: latest `v*` tag from `git ls-remote`) and `-Check`, plus
+the cross-platform `scripts/sync-tree-sitter-fsharp.fsx` (primary; run as
+`dotnet fsi scripts/sync-tree-sitter-fsharp.fsx -- [--tag <vX.Y.Z>] [--check]`,
+where `--` separates `dotnet fsi` options from script arguments). The `.ps1`
+remains as a Windows convenience wrapper. The debug-config generator is
+likewise available cross-platform as
+`dotnet fsi scripts/generate-debug-config.fsx -- --root <dir>` (see README).
 
 Behavior: resolve tag -> commit SHA; clone/fetch
 `MangelMaxime/tree-sitter-fsharp` to a temp dir; copy
